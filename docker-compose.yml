@@ -45,6 +45,8 @@ services:
       AI_FACE_SERVER_URL: ${AI_FACE_SERVER_URL:-http://localhost:8000}
       AI_SIMILARITY_THRESHOLD: ${AI_SIMILARITY_THRESHOLD:-0.42}
       AI_INTERNAL_SECRET: ${AI_INTERNAL_SECRET:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-7200}
     depends_on:
       db:
         condition: service_healthy

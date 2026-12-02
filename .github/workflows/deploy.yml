@@ -83,11 +83,13 @@ jobs:
           MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
           SCHOOL_UOS_API_KEY: ${{ secrets.SCHOOL_UOS_API_KEY }}
           AI_INTERNAL_SECRET: ${{ secrets.AI_INTERNAL_SECRET }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          JWT_EXPIRATION_SECONDS: ${{ secrets.JWT_EXPIRATION_SECONDS }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME || 'ubuntu' }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          envs: DOCKER_IMAGE,MYSQL_ROOT_PASSWORD,MYSQL_PASSWORD,SCHOOL_UOS_API_KEY,AI_INTERNAL_SECRET
+          envs: DOCKER_IMAGE,MYSQL_ROOT_PASSWORD,MYSQL_PASSWORD,SCHOOL_UOS_API_KEY,AI_INTERNAL_SECRET,JWT_SECRET,JWT_EXPIRATION_SECONDS
           script: |
             set -e
             # 스왑 메모리 활성화 보장
@@ -97,8 +99,8 @@ jobs:
 
             # .env 파일이 없으면 GitHub Secrets 기반으로 초기 생성 (평문 비밀번호 하드코딩 제거)
             if [ ! -f .env ]; then
-              if [ -z "${MYSQL_ROOT_PASSWORD}" ] || [ -z "${MYSQL_PASSWORD}" ]; then
-                echo "ERROR: .env file not found and MYSQL_ROOT_PASSWORD / MYSQL_PASSWORD secrets are not configured." >&2
+              if [ -z "${MYSQL_ROOT_PASSWORD}" ] || [ -z "${MYSQL_PASSWORD}" ] || [ -z "${JWT_SECRET}" ]; then
+                echo "ERROR: .env file not found and MYSQL_ROOT_PASSWORD / MYSQL_PASSWORD / JWT_SECRET secrets are not configured." >&2
                 exit 1
               fi
               umask 077
@@ -115,6 +117,8 @@ jobs:
                 printf 'AI_FACE_SERVER_URL=%s\n' "http://localhost:8000"
                 printf 'AI_SIMILARITY_THRESHOLD=%s\n' "0.42"
                 printf 'AI_INTERNAL_SECRET=%s\n' "${AI_INTERNAL_SECRET}"
+                printf 'JWT_SECRET=%s\n' "${JWT_SECRET}"
+                printf 'JWT_EXPIRATION_SECONDS=%s\n' "${JWT_EXPIRATION_SECONDS:-7200}"
               } > .env
             else
               # DOCKER_IMAGE만 최신 태그로 갱신 (기존 EC2 .env의 비밀번호·커스텀 설정 보존)
@@ -122,6 +126,24 @@ jobs:
                 sed -i "s|^DOCKER_IMAGE=.*|DOCKER_IMAGE=${DOCKER_IMAGE}|g" .env
               else
                 printf 'DOCKER_IMAGE=%s\n' "${DOCKER_IMAGE}" >> .env
+              fi
+
+              if ! grep -q "^JWT_SECRET=.\+" .env; then
+                if [ -z "${JWT_SECRET}" ]; then
+                  echo "ERROR: JWT_SECRET is missing in EC2 .env and not set in GitHub Secrets." >&2
+                  exit 1
+                fi
+                umask 077
+                grep -v "^JWT_SECRET=" .env > .env.tmp || true
+                printf 'JWT_SECRET=%s\n' "${JWT_SECRET}" >> .env.tmp
+                mv .env.tmp .env
+              fi
+
+              if ! grep -q "^JWT_EXPIRATION_SECONDS=.\+" .env; then
+                umask 077
+                grep -v "^JWT_EXPIRATION_SECONDS=" .env > .env.tmp || true
+                printf 'JWT_EXPIRATION_SECONDS=%s\n' "${JWT_EXPIRATION_SECONDS:-7200}" >> .env.tmp
+                mv .env.tmp .env
               fi
             fi
 
