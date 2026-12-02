@@ -31,6 +31,14 @@ public class StudentService {
                 .toList();
     }
 
+    public List<String> getEnrolledCourseIds() {
+        return courseEnrollmentRepository.findDistinctCourseIds();
+    }
+
+    public boolean hasEnrolledStudents(String courseId) {
+        return courseEnrollmentRepository.existsByCourseId(courseId);
+    }
+
     public StudentDto getStudentByNumber(String studentNumber) {
         return studentRepository.findByStudentNumber(studentNumber)
                 .map(StudentDto::from)
