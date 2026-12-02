@@ -1,9 +1,13 @@
 package com.nochultwi.backend.global.config;
 
+import com.nochultwi.backend.global.error.BusinessException;
+import com.nochultwi.backend.global.error.ErrorCode;
+import com.nochultwi.backend.global.security.admin.JwtAuthenticationFilter;
 import com.nochultwi.backend.global.security.device.DeviceAuthenticationFilter;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -28,12 +32,15 @@ public class SecurityConfig {
 
     private final HandlerExceptionResolver handlerExceptionResolver;
     private final DeviceAuthenticationFilter deviceAuthenticationFilter;
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     public SecurityConfig(
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver handlerExceptionResolver,
-            DeviceAuthenticationFilter deviceAuthenticationFilter) {
+            DeviceAuthenticationFilter deviceAuthenticationFilter,
+            JwtAuthenticationFilter jwtAuthenticationFilter) {
         this.handlerExceptionResolver = handlerExceptionResolver;
         this.deviceAuthenticationFilter = deviceAuthenticationFilter;
+        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
     }
 
     @Bean
@@ -53,12 +60,22 @@ public class SecurityConfig {
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, authException) ->
                                 handlerExceptionResolver.resolveException(request, response, null, authException))
-                        .accessDeniedHandler((request, response, accessDeniedException) ->
-                                handlerExceptionResolver.resolveException(request, response, null, accessDeniedException)))
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            String uri = request.getRequestURI();
+                            if (uri.equals("/api/v1/admin") || uri.startsWith("/api/v1/admin/")) {
+                                handlerExceptionResolver.resolveException(request, response, null,
+                                        new BusinessException(ErrorCode.ADMIN_REQUIRED));
+                            } else {
+                                handlerExceptionResolver.resolveException(request, response, null, accessDeniedException);
+                            }
+                        }))
                 .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/auth/login").permitAll()
+                        .requestMatchers("/api/v1/admin/**").hasAuthority("ROLE_ADMIN")
                         .requestMatchers("/api/v1/kiosk/**").hasAuthority("ROLE_DEVICE")
                         .anyRequest().authenticated())
-                .addFilterBefore(deviceAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(deviceAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 }
