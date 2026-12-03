@@ -5,13 +5,14 @@ Hardened with security controls: DoS/Decompression bomb defense, singleton model
 threadpool inference isolation, safe failure fallback, and private host binding.
 """
 
+import asyncio
 import hashlib
 import hmac
 import io
 import logging
 import os
 from contextlib import asynccontextmanager
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 import numpy as np
 from PIL import Image
@@ -22,15 +23,20 @@ from pydantic import BaseModel
 # 1. Decompression Bomb 방어: 최대 이미지 픽셀 수 제한 (약 3162x3162 픽셀 = 1천만 픽셀)
 Image.MAX_IMAGE_PIXELS = 10_000_000
 MAX_IMAGE_FILE_BYTES = 5 * 1024 * 1024  # 최대 5MB 제한
+DEFAULT_DET_SIZE = 320
+MIN_DET_SIZE = 160
+MAX_DET_SIZE = 1280
+DEFAULT_MAX_CONCURRENT_INFERENCES = 2
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("ai_service")
 
-# ONNX Runtime 및 InsightFace 세션 싱글톤 캐시
+# ONNX Runtime, InsightFace 세션 및 동시 추론 세마포어
 face_analyzer = None
 onnx_session = None
 input_tensor_name = None
 output_tensor_name = None
+inference_semaphore: Optional[asyncio.Semaphore] = None
 
 
 def get_internal_secret() -> str:
@@ -48,59 +54,111 @@ def disable_model_load() -> bool:
     return os.getenv("AI_DISABLE_MODEL_LOAD", "false").strip().lower() == "true"
 
 
+def get_det_size() -> Tuple[int, int]:
+    """InsightFace 얼굴 검출 입력 해상도 (기본 320x320, 허용 범위 160~1280)."""
+    raw = os.getenv("AI_DET_SIZE", "").strip()
+    if not raw:
+        return (DEFAULT_DET_SIZE, DEFAULT_DET_SIZE)
+    try:
+        size = int(raw)
+    except ValueError:
+        logger.warning(f"Invalid AI_DET_SIZE='{raw}', falling back to {DEFAULT_DET_SIZE}.")
+        return (DEFAULT_DET_SIZE, DEFAULT_DET_SIZE)
+    clamped = max(MIN_DET_SIZE, min(MAX_DET_SIZE, size))
+    return (clamped, clamped)
+
+
+def get_max_concurrent_inferences() -> int:
+    """동시 추론 요청 최대 허용 수 (기본 2, 잘못된 값·0 이하 입력 시 기본값 폴백)."""
+    raw = os.getenv("AI_MAX_CONCURRENT_INFERENCES", "").strip()
+    if not raw:
+        return DEFAULT_MAX_CONCURRENT_INFERENCES
+    try:
+        limit = int(raw)
+    except ValueError:
+        logger.warning(
+            f"Invalid AI_MAX_CONCURRENT_INFERENCES='{raw}', falling back to {DEFAULT_MAX_CONCURRENT_INFERENCES}."
+        )
+        return DEFAULT_MAX_CONCURRENT_INFERENCES
+    if limit < 1:
+        logger.warning(
+            f"Non-positive AI_MAX_CONCURRENT_INFERENCES='{raw}', falling back to {DEFAULT_MAX_CONCURRENT_INFERENCES}."
+        )
+        return DEFAULT_MAX_CONCURRENT_INFERENCES
+    return limit
+
+
+def get_insightface_root() -> str:
+    """InsightFace 모델 루트 디렉터리 (INSIGHTFACE_HOME 우선, 기본 ~/.insightface)."""
+    raw = os.getenv("INSIGHTFACE_HOME", "").strip()
+    return os.path.expanduser(raw) if raw else os.path.expanduser("~/.insightface")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global face_analyzer, onnx_session, input_tensor_name, output_tensor_name
+    global face_analyzer, onnx_session, input_tensor_name, output_tensor_name, inference_semaphore
 
-    if disable_model_load():
-        logger.info("AI_DISABLE_MODEL_LOAD=true: skipping model initialization.")
-        yield
-        return
+    max_concurrent = get_max_concurrent_inferences()
+    inference_semaphore = asyncio.Semaphore(max_concurrent)
+    logger.info(f"Configured AI inference concurrency limit: {max_concurrent}")
 
-    # 1. InsightFace 공식 모델 우선 시도 (필요한 detection + recognition 2개 모듈만 경량 로딩)
     try:
-        from insightface.app import FaceAnalysis
+        if disable_model_load():
+            logger.info("AI_DISABLE_MODEL_LOAD=true: skipping model initialization.")
+            yield
+            return
 
-        logger.info("Initializing InsightFace FaceAnalysis (buffalo_s, detection+recognition)...")
-        analyzer = FaceAnalysis(
-            name="buffalo_s",
-            allowed_modules=["detection", "recognition"],
-            providers=["CPUExecutionProvider"],
-        )
-        analyzer.prepare(ctx_id=0, det_size=(640, 640))
-        face_analyzer = analyzer
-        logger.info("InsightFace FaceAnalysis engine loaded successfully.")
-    except Exception as e:
-        logger.warning(f"InsightFace initialization skipped: {e}. Falling back to standalone ONNX.")
+        det_size = get_det_size()
+        insightface_root = get_insightface_root()
 
-    # 2. 단독 ONNX 모델 가중치 파일 로딩 시도 (InsightFace 실패 시)
-    if face_analyzer is None:
-        model_path = os.getenv("ARCFACE_MODEL_PATH", "models/mobilefacenet.onnx")
-        if os.path.exists(model_path):
-            try:
-                import onnxruntime as ort
+        # 1. InsightFace 공식 모델 우선 시도 (필요한 detection + recognition 2개 모듈만 경량 로딩)
+        try:
+            from insightface.app import FaceAnalysis
 
-                logger.info(f"Loading standalone ArcFace ONNX model from {model_path}...")
-                onnx_session = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
-                input_tensor_name = onnx_session.get_inputs()[0].name
-                output_tensor_name = onnx_session.get_outputs()[0].name
-                logger.warning(
-                    "Standalone ONNX loaded without InsightFace face detector "
-                    f"(Input: {input_tensor_name}, Output: {output_tensor_name})."
-                )
-            except Exception as e:
-                logger.error(f"Failed to load ONNX model: {e}")
-                onnx_session = None
-        else:
-            logger.warning(f"ONNX model file not found at '{model_path}'.")
+            logger.info(
+                f"Initializing InsightFace FaceAnalysis (buffalo_s, root={insightface_root}, det_size={det_size})..."
+            )
+            analyzer = FaceAnalysis(
+                name="buffalo_s",
+                root=insightface_root,
+                allowed_modules=["detection", "recognition"],
+                providers=["CPUExecutionProvider"],
+            )
+            analyzer.prepare(ctx_id=-1, det_size=det_size)
+            face_analyzer = analyzer
+            logger.info("InsightFace FaceAnalysis engine loaded successfully.")
+        except Exception as e:
+            logger.warning(f"InsightFace initialization skipped: {e}. Falling back to standalone ONNX.")
 
-    yield
+        # 2. 단독 ONNX 모델 가중치 파일 로딩 시도 (InsightFace 실패 시)
+        if face_analyzer is None:
+            model_path = os.getenv("ARCFACE_MODEL_PATH", "models/mobilefacenet.onnx")
+            if os.path.exists(model_path):
+                try:
+                    import onnxruntime as ort
 
-    # 종료 시 세션 정리
-    face_analyzer = None
-    onnx_session = None
-    input_tensor_name = None
-    output_tensor_name = None
+                    logger.info(f"Loading standalone ArcFace ONNX model from {model_path}...")
+                    onnx_session = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
+                    input_tensor_name = onnx_session.get_inputs()[0].name
+                    output_tensor_name = onnx_session.get_outputs()[0].name
+                    logger.warning(
+                        "Standalone ONNX loaded without InsightFace face detector "
+                        f"(Input: {input_tensor_name}, Output: {output_tensor_name})."
+                    )
+                except Exception as e:
+                    logger.error(f"Failed to load ONNX model: {e}")
+                    onnx_session = None
+            else:
+                logger.warning(f"ONNX model file not found at '{model_path}'.")
+
+        yield
+    finally:
+        # 종료 시 세션 정리
+        face_analyzer = None
+        onnx_session = None
+        input_tensor_name = None
+        output_tensor_name = None
+        inference_semaphore = None
 
 
 app = FastAPI(
@@ -166,7 +224,10 @@ async def extract_embedding(
     if len(image_bytes) > MAX_IMAGE_FILE_BYTES:
         raise HTTPException(status_code=413, detail="Image file exceeds 5MB size limit.")
 
-    # CPU 바운드 이미지 디코딩·추론을 워커 스레드풀로 분리해 이벤트 루프 블로킹 방지
+    # CPU 바운드 이미지 디코딩·추론을 워커 스레드풀로 분리하고 세마포어로 동시 추론 수 제한
+    if inference_semaphore is not None:
+        async with inference_semaphore:
+            return await run_in_threadpool(_process_image_and_embed, image_bytes)
     return await run_in_threadpool(_process_image_and_embed, image_bytes)
 
 
