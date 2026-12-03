@@ -32,7 +32,6 @@ async function post(
 export async function verifyKioskAdminPin(pin: string, signal: AbortSignal): Promise<string> {
   const response = await post('/session', { pin }, signal)
   if (response.status === 401) throw new Error('관리자 코드가 일치하지 않아요.')
-  if (response.status === 429) throw new Error('입력 횟수를 초과했어요. 잠시 후 다시 시도해 주세요.')
   if (!response.ok) throw new Error('관리자 인증을 완료하지 못했어요.')
 
   const session: { token?: unknown } | null = await response.json().catch(() => null)
