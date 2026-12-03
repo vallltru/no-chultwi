@@ -1,0 +1,74 @@
+name: Deploy Client
+run-name: Deploy Client (${{ inputs.app }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Client app to deploy
+        type: choice
+        required: true
+        default: user
+        options:
+          - admin
+          - user
+
+concurrency:
+  group: deploy-client-${{ inputs.app }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APP: ${{ inputs.app }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js and install dependencies
+        uses: pnpm/setup@v3
+        with:
+          runtime: node@24
+          working-directory: client
+          require-lockfile: true
+
+      - name: Build and package selected app
+        working-directory: client
+        run: |
+          if [[ "$APP" != admin && "$APP" != user ]]; then
+            printf '::error::Select admin or user.\n'
+            exit 1
+          fi
+
+          pnpm --filter "$APP" --fail-if-no-match run build
+
+          output_dir="$RUNNER_TEMP/vercel/.vercel/output"
+          mkdir -p "$output_dir/static"
+          cp -a "apps/$APP/dist/." "$output_dir/static/"
+          printf '%s\n' '{"version":3}' > "$output_dir/config.json"
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@58.4.4
+
+      - name: Deploy to Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets[inputs.app == 'admin' && 'VERCEL_ADMIN_PROJECT_ID' || 'VERCEL_USER_PROJECT_ID'] }}
+        run: |
+          : "${VERCEL_TOKEN:?Set the VERCEL_TOKEN repository secret.}"
+          : "${VERCEL_ORG_ID:?Set the VERCEL_ORG_ID repository secret.}"
+          : "${VERCEL_PROJECT_ID:?Set the Vercel project ID secret for $APP.}"
+
+          vercel deploy --cwd "$RUNNER_TEMP/vercel" --prebuilt --prod --yes --token "$VERCEL_TOKEN"
