@@ -26,6 +26,7 @@ PIN_PATTERN = re.compile(r"[0-9]{4}")
 SESSION_SECONDS = 120
 POWER_ACTION_DELAY_SECONDS = 3
 MAX_REQUEST_BYTES = 1024
+CHROMIUM_STARTUP_CHECK_SECONDS = 1
 
 
 @dataclass(frozen=True)
@@ -96,11 +97,19 @@ class Chromium:
         self.process: subprocess.Popen | None = None
         self.is_kiosk = True
 
+        if os.environ.get("WAYLAND_DISPLAY"):
+            self.platform = "wayland"
+        elif os.environ.get("DISPLAY"):
+            self.platform = "x11"
+        else:
+            raise ValueError("No desktop display found. Run the launcher from the Pi desktop or its autostart.")
+
     def start(self, kiosk: bool):
         self.profile.mkdir(parents=True, exist_ok=True, mode=0o700)
         command = [
             self.executable,
             f"--user-data-dir={self.profile}",
+            f"--ozone-platform={self.platform}",
             "--no-first-run",
             "--no-default-browser-check",
         ]
@@ -109,8 +118,14 @@ class Chromium:
         command.append(self.url)
 
         self.process = subprocess.Popen(command, start_new_session=True)
-        self.is_kiosk = kiosk
-        logging.info("Started Chromium in %s mode", "kiosk" if kiosk else "windowed")
+        try:
+            exit_code = self.process.wait(timeout=CHROMIUM_STARTUP_CHECK_SECONDS)
+        except subprocess.TimeoutExpired:
+            self.is_kiosk = kiosk
+            logging.info("Started Chromium in %s mode using %s", "kiosk" if kiosk else "windowed", self.platform)
+        else:
+            self.process = None
+            raise OSError(f"Chromium exited during startup in {self.platform} mode (exit code {exit_code}).")
 
     def stop(self):
         process, self.process = self.process, None
@@ -186,10 +201,14 @@ class KioskAdminHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def check_request(self) -> bool:
-        if (
-            self.headers.get_all("Host") != [f"{HOST}:{PORT}"]
-            or self.headers.get_all("Origin") != [self.server.origin]
-        ):
+        expected_host = f"{HOST}:{PORT}"
+        hosts = self.headers.get_all("Host", [])
+        origins = self.headers.get_all("Origin", [])
+        if hosts != [expected_host] or origins != [self.server.origin]:
+            self.log_error(
+                "Host or Origin rejected: Host=%r (expected %r), Origin=%r (expected %r)",
+                hosts, expected_host, origins, self.server.origin,
+            )
             self.reply(HTTPStatus.FORBIDDEN, cors=False)
             return False
         if self.path not in (SESSION_PATH, ACTIONS_PATH):
@@ -206,7 +225,12 @@ class KioskAdminHandler(BaseHTTPRequestHandler):
             for header in self.headers.get("Access-Control-Request-Headers", "").split(",")
             if header.strip()
         }
-        if requested_method != "POST" or not requested_headers <= {"authorization", "content-type"}:
+        unsupported_headers = requested_headers - {"authorization", "content-type"}
+        if requested_method != "POST" or unsupported_headers:
+            self.log_error(
+                "CORS preflight rejected: requested method=%r, unsupported headers=%r",
+                requested_method, sorted(unsupported_headers),
+            )
             self.reply(HTTPStatus.FORBIDDEN)
             return
         self.reply(HTTPStatus.NO_CONTENT)

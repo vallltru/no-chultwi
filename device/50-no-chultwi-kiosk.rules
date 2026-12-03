@@ -1,0 +1,14 @@
+// Set this to the account that starts Chromium in the local desktop session.
+polkit.addRule(function(action, subject) {
+    if (subject.user !== "attendance" || !subject.local || !subject.active) {
+        return;
+    }
+
+    switch (action.id) {
+        case "org.freedesktop.login1.reboot":
+        case "org.freedesktop.login1.reboot-multiple-sessions":
+        case "org.freedesktop.login1.power-off":
+        case "org.freedesktop.login1.power-off-multiple-sessions":
+            return polkit.Result.YES;
+    }
+});
