@@ -17,6 +17,9 @@ public interface CourseEnrollmentRepository extends JpaRepository<CourseEnrollme
 
     Optional<CourseEnrollment> findByCourseIdAndStudentId(String courseId, Long studentId);
 
+    @Query("SELECT e FROM CourseEnrollment e JOIN FETCH e.student WHERE e.courseId = :courseId AND e.student.id = :studentId")
+    Optional<CourseEnrollment> findByCourseIdAndStudentIdWithStudent(@Param("courseId") String courseId, @Param("studentId") Long studentId);
+
     boolean existsByCourseId(String courseId);
 
     @Query("SELECT DISTINCT e.courseId FROM CourseEnrollment e ORDER BY e.courseId ASC")

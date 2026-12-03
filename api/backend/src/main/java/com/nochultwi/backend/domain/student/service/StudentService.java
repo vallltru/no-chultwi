@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -29,6 +30,11 @@ public class StudentService {
                 .stream()
                 .map(EnrolledStudentDto::from)
                 .toList();
+    }
+
+    public Optional<EnrolledStudentDto> getEnrolledStudent(String courseId, Long studentId) {
+        return courseEnrollmentRepository.findByCourseIdAndStudentIdWithStudent(courseId, studentId)
+                .map(EnrolledStudentDto::from);
     }
 
     public List<String> getEnrolledCourseIds() {
