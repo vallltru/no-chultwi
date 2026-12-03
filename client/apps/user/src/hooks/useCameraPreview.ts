@@ -85,7 +85,12 @@ export function useCameraPreview(enabled: boolean) {
       try {
         mediaStream = await navigator.mediaDevices.getUserMedia({
           audio: false,
-          video: { facingMode: 'user' },
+          video: {
+            facingMode: 'user',
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            frameRate: { ideal: 30 },
+          },
         })
       } catch (error) {
         if (!cancelled) setStatus(cameraErrorStatus(error))
