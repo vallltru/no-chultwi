@@ -107,6 +107,9 @@ jobs:
           MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
           SCHOOL_UOS_API_KEY: ${{ secrets.SCHOOL_UOS_API_KEY }}
           AI_FACE_ENABLED: ${{ secrets.AI_FACE_ENABLED }}
+          AI_MODEL_PACK: ${{ secrets.AI_MODEL_PACK }}
+          AI_DET_SIZE: ${{ secrets.AI_DET_SIZE }}
+          AI_MAX_CONCURRENT_INFERENCES: ${{ secrets.AI_MAX_CONCURRENT_INFERENCES }}
           AI_INTERNAL_SECRET: ${{ secrets.AI_INTERNAL_SECRET }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           JWT_EXPIRATION_SECONDS: ${{ secrets.JWT_EXPIRATION_SECONDS }}
@@ -114,7 +117,7 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USERNAME || 'ubuntu' }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          envs: DOCKER_IMAGE,AI_DOCKER_IMAGE,DB_HOST,DB_PORT,DB_SSL_MODE,MYSQL_DATABASE,MYSQL_USER,MYSQL_PASSWORD,SCHOOL_UOS_API_KEY,AI_FACE_ENABLED,AI_INTERNAL_SECRET,JWT_SECRET,JWT_EXPIRATION_SECONDS
+          envs: DOCKER_IMAGE,AI_DOCKER_IMAGE,DB_HOST,DB_PORT,DB_SSL_MODE,MYSQL_DATABASE,MYSQL_USER,MYSQL_PASSWORD,SCHOOL_UOS_API_KEY,AI_FACE_ENABLED,AI_MODEL_PACK,AI_DET_SIZE,AI_MAX_CONCURRENT_INFERENCES,AI_INTERNAL_SECRET,JWT_SECRET,JWT_EXPIRATION_SECONDS
           script: |
             set -e
             # 스왑 메모리 활성화 보장
@@ -165,8 +168,9 @@ jobs:
                 printf 'AI_FACE_ENABLED=%s\n' "${AI_FACE_ENABLED:-true}"
                 printf 'AI_FACE_SERVER_URL=%s\n' "http://ai:8000"
                 printf 'AI_SIMILARITY_THRESHOLD=%s\n' "0.42"
-                printf 'AI_DET_SIZE=%s\n' "320"
-                printf 'AI_MAX_CONCURRENT_INFERENCES=%s\n' "2"
+                printf 'AI_MODEL_PACK=%s\n' "${AI_MODEL_PACK:-buffalo_l}"
+                printf 'AI_DET_SIZE=%s\n' "${AI_DET_SIZE:-640}"
+                printf 'AI_MAX_CONCURRENT_INFERENCES=%s\n' "${AI_MAX_CONCURRENT_INFERENCES:-1}"
                 printf 'AI_INTERNAL_SECRET=%s\n' "${AI_INTERNAL_SECRET}"
                 printf 'JWT_SECRET=%s\n' "${JWT_SECRET}"
                 printf 'JWT_EXPIRATION_SECONDS=%s\n' "${JWT_EXPIRATION_SECONDS:-7200}"
@@ -177,6 +181,9 @@ jobs:
               upsert_env "AI_DOCKER_IMAGE" "${AI_DOCKER_IMAGE}"
               upsert_env "AI_FACE_ENABLED" "${AI_FACE_ENABLED:-true}"
               upsert_env "AI_FACE_SERVER_URL" "http://ai:8000"
+              upsert_env "AI_MODEL_PACK" "${AI_MODEL_PACK:-buffalo_l}"
+              upsert_env "AI_DET_SIZE" "${AI_DET_SIZE:-640}"
+              upsert_env "AI_MAX_CONCURRENT_INFERENCES" "${AI_MAX_CONCURRENT_INFERENCES:-1}"
 
               upsert_if_present "DB_HOST" "${DB_HOST}"
               upsert_if_present "DB_PORT" "${DB_PORT}"
@@ -193,8 +200,6 @@ jobs:
               ensure_default_env "DB_SSL_MODE" "REQUIRED"
               ensure_default_env "MYSQL_DATABASE" "nochultwidb"
               ensure_default_env "MYSQL_USER" "nochultwi_user"
-              ensure_default_env "AI_DET_SIZE" "320"
-              ensure_default_env "AI_MAX_CONCURRENT_INFERENCES" "2"
               ensure_default_env "JWT_EXPIRATION_SECONDS" "7200"
 
               if ! grep -Eq "^DB_HOST=.+" .env || ! grep -Eq "^MYSQL_PASSWORD=.+" .env || ! grep -Eq "^JWT_SECRET=.+" .env; then

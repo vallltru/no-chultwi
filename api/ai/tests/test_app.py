@@ -32,6 +32,34 @@ class FakeFaceAnalyzer:
         return self._faces
 
 
+class FakeDetModel:
+    def __init__(self, bboxes, kpss=None):
+        self._bboxes = bboxes
+        self._kpss = kpss
+
+    def detect(self, _bgr_img, max_num=0, metric="default"):
+        return self._bboxes, self._kpss
+
+
+class FakeRecModel:
+    def __init__(self, embedding):
+        self._embedding = embedding
+        self.call_count = 0
+        self.selected_bboxes = []
+
+    def get(self, _bgr_img, face):
+        self.call_count += 1
+        self.selected_bboxes.append([float(x) for x in face.bbox])
+        face.embedding = self._embedding
+        return face.embedding
+
+
+class FakeSplitAnalyzer:
+    def __init__(self, det_model, rec_model):
+        self.det_model = det_model
+        self.models = {"detection": det_model, "recognition": rec_model}
+
+
 class AiServiceTest(unittest.TestCase):
     def setUp(self):
         self._env_backup = {
@@ -40,6 +68,7 @@ class AiServiceTest(unittest.TestCase):
                 "AI_INTERNAL_SECRET",
                 "AI_ALLOW_MOCK_FALLBACK",
                 "AI_DISABLE_MODEL_LOAD",
+                "AI_MODEL_PACK",
                 "AI_DET_SIZE",
                 "AI_MAX_CONCURRENT_INFERENCES",
                 "INSIGHTFACE_HOME",
@@ -49,6 +78,7 @@ class AiServiceTest(unittest.TestCase):
         for key in (
             "AI_INTERNAL_SECRET",
             "AI_ALLOW_MOCK_FALLBACK",
+            "AI_MODEL_PACK",
             "AI_DET_SIZE",
             "AI_MAX_CONCURRENT_INFERENCES",
             "INSIGHTFACE_HOME",
@@ -225,14 +255,70 @@ class AiServiceTest(unittest.TestCase):
             self.assertFalse(res.json()["success"])
             self.assertEqual(res.json()["message"], "NO_FACE_DETECTED")
 
-    def test_det_size_defaults_to_320_and_respects_env_and_bounds(self):
-        self.assertEqual(ai_app.get_det_size(), (320, 320))
+    def test_model_pack_defaults_to_buffalo_l_and_respects_env(self):
+        self.assertEqual(ai_app.get_model_pack(), "buffalo_l")
 
-        os.environ["AI_DET_SIZE"] = "640"
+        os.environ["AI_MODEL_PACK"] = "buffalo_s"
+        self.assertEqual(ai_app.get_model_pack(), "buffalo_s")
+
+        os.environ["AI_MODEL_PACK"] = "   "
+        self.assertEqual(ai_app.get_model_pack(), "buffalo_l")
+
+    def test_embed_runs_recognition_only_once_for_center_most_face(self):
+        img_bytes = create_test_image_bytes(size=(200, 200), fmt="JPEG")
+        bboxes = np.array(
+            [
+                [0.0, 0.0, 20.0, 20.0, 0.90],
+                [90.0, 90.0, 110.0, 110.0, 0.85],
+                [180.0, 180.0, 200.0, 200.0, 0.95],
+            ],
+            dtype=np.float32,
+        )
+        kpss = np.zeros((3, 5, 2), dtype=np.float32)
+        target_vec = np.zeros(512, dtype=np.float32)
+        target_vec[7] = 5.0
+
+        det_model = FakeDetModel(bboxes, kpss)
+        rec_model = FakeRecModel(target_vec)
+        analyzer = FakeSplitAnalyzer(det_model, rec_model)
+
+        with TestClient(ai_app.app) as client:
+            ai_app.face_analyzer = analyzer
+            res = client.post("/embed", files={"file": ("multi_center.jpg", img_bytes, "image/jpeg")})
+
+            self.assertEqual(res.status_code, 200)
+            body = res.json()
+            self.assertTrue(body["success"])
+            self.assertEqual(rec_model.call_count, 1)
+            self.assertEqual(rec_model.selected_bboxes, [[90.0, 90.0, 110.0, 110.0]])
+            vec = np.array(body["embedding"], dtype=np.float32)
+            self.assertEqual(vec.shape, (512,))
+            self.assertAlmostEqual(float(np.linalg.norm(vec)), 1.0, places=5)
+            self.assertAlmostEqual(float(vec[7]), 1.0, places=5)
+
+    def test_embed_returns_no_face_detected_and_skips_recognition_when_det_model_empty(self):
+        img_bytes = create_test_image_bytes(size=(200, 200), fmt="JPEG")
+        det_model = FakeDetModel(np.empty((0, 5), dtype=np.float32), None)
+        rec_model = FakeRecModel(np.ones(512, dtype=np.float32))
+        analyzer = FakeSplitAnalyzer(det_model, rec_model)
+
+        with TestClient(ai_app.app) as client:
+            ai_app.face_analyzer = analyzer
+            res = client.post("/embed", files={"file": ("empty_det.jpg", img_bytes, "image/jpeg")})
+
+            self.assertEqual(res.status_code, 200)
+            self.assertFalse(res.json()["success"])
+            self.assertEqual(res.json()["message"], "NO_FACE_DETECTED")
+            self.assertEqual(rec_model.call_count, 0)
+
+    def test_det_size_defaults_to_640_and_respects_env_and_bounds(self):
         self.assertEqual(ai_app.get_det_size(), (640, 640))
 
-        os.environ["AI_DET_SIZE"] = "invalid"
+        os.environ["AI_DET_SIZE"] = "320"
         self.assertEqual(ai_app.get_det_size(), (320, 320))
+
+        os.environ["AI_DET_SIZE"] = "invalid"
+        self.assertEqual(ai_app.get_det_size(), (640, 640))
 
         os.environ["AI_DET_SIZE"] = "80"
         self.assertEqual(ai_app.get_det_size(), (160, 160))
@@ -240,23 +326,23 @@ class AiServiceTest(unittest.TestCase):
         os.environ["AI_DET_SIZE"] = "2048"
         self.assertEqual(ai_app.get_det_size(), (1280, 1280))
 
-    def test_max_concurrent_inferences_defaults_to_2_and_respects_env(self):
-        self.assertEqual(ai_app.get_max_concurrent_inferences(), 2)
-
-        os.environ["AI_MAX_CONCURRENT_INFERENCES"] = "1"
+    def test_max_concurrent_inferences_defaults_to_1_and_respects_env(self):
         self.assertEqual(ai_app.get_max_concurrent_inferences(), 1)
+
+        os.environ["AI_MAX_CONCURRENT_INFERENCES"] = "2"
+        self.assertEqual(ai_app.get_max_concurrent_inferences(), 2)
         with TestClient(ai_app.app):
             self.assertIsNotNone(ai_app.inference_semaphore)
-            self.assertEqual(ai_app.inference_semaphore._value, 1)
+            self.assertEqual(ai_app.inference_semaphore._value, 2)
 
         os.environ["AI_MAX_CONCURRENT_INFERENCES"] = "0"
-        self.assertEqual(ai_app.get_max_concurrent_inferences(), 2)
+        self.assertEqual(ai_app.get_max_concurrent_inferences(), 1)
 
         os.environ["AI_MAX_CONCURRENT_INFERENCES"] = "-3"
-        self.assertEqual(ai_app.get_max_concurrent_inferences(), 2)
+        self.assertEqual(ai_app.get_max_concurrent_inferences(), 1)
 
         os.environ["AI_MAX_CONCURRENT_INFERENCES"] = "abc"
-        self.assertEqual(ai_app.get_max_concurrent_inferences(), 2)
+        self.assertEqual(ai_app.get_max_concurrent_inferences(), 1)
 
 
 if __name__ == "__main__":
