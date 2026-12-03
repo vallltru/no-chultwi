@@ -29,18 +29,12 @@ RUN pip install --no-cache-dir --upgrade pip && \
     rm -f /tmp/requirements.txt
 
 # buffalo_s 가중치 사전 다운로드 후 detection·recognition 외 미사용 모델(약 140MB) 제거 및 오프라인 로딩 검증
-RUN INSIGHTFACE_HOME=/opt/insightface python -c "\
-from pathlib import Path; \
-from insightface.app import FaceAnalysis; \
-FaceAnalysis(name='buffalo_s', root='/opt/insightface', allowed_modules=['detection', 'recognition'], providers=['CPUExecutionProvider']); \
-model_dir = Path('/opt/insightface/models/buffalo_s'); \
-for unused in ('2d106det.onnx', '1k3d68.onnx', 'genderage.onnx'): \
-    (model_dir / unused).unlink(missing_ok=True); \
-Path('/opt/insightface/models/buffalo_s.zip').unlink(missing_ok=True); \
-offline = FaceAnalysis(name='buffalo_s', root='/opt/insightface', allowed_modules=['detection', 'recognition'], providers=['CPUExecutionProvider']); \
-offline.prepare(ctx_id=-1, det_size=(320, 320)); \
-assert set(offline.models.keys()) == {'detection', 'recognition'}, f'Unexpected models: {set(offline.models.keys())}'; \
-print('Verified prebaked buffalo_s models:', sorted(p.name for p in model_dir.iterdir()))"
+RUN python -c "from insightface.app import FaceAnalysis; FaceAnalysis(name='buffalo_s', root='/opt/insightface', allowed_modules=['detection', 'recognition'], providers=['CPUExecutionProvider'])" && \
+    rm -f /opt/insightface/models/buffalo_s.zip \
+          /opt/insightface/models/buffalo_s/2d106det.onnx \
+          /opt/insightface/models/buffalo_s/1k3d68.onnx \
+          /opt/insightface/models/buffalo_s/genderage.onnx && \
+    python -c "from pathlib import Path; from insightface.app import FaceAnalysis; a = FaceAnalysis(name='buffalo_s', root='/opt/insightface', allowed_modules=['detection', 'recognition'], providers=['CPUExecutionProvider']); a.prepare(ctx_id=-1, det_size=(320, 320)); assert set(a.models.keys()) == {'detection', 'recognition'}, a.models.keys(); print('Verified prebaked buffalo_s models:', sorted(p.name for p in Path('/opt/insightface/models/buffalo_s').iterdir()))"
 
 COPY app.py /app/app.py
 
