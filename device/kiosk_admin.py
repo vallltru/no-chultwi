@@ -90,10 +90,11 @@ class AdminSession:
 
 
 class Chromium:
-    def __init__(self, executable: str, url: str, profile: Path):
+    def __init__(self, executable: str, url: str, profile: Path, extra_args: tuple[str, ...] = ()):
         self.executable = executable
         self.url = url
         self.profile = profile
+        self.extra_args = extra_args
         self.process: subprocess.Popen | None = None
         self.is_kiosk = True
 
@@ -112,6 +113,7 @@ class Chromium:
             f"--ozone-platform={self.platform}",
             "--no-first-run",
             "--no-default-browser-check",
+            *self.extra_args,
         ]
         if kiosk:
             command.append("--kiosk")
@@ -316,10 +318,27 @@ def interrupt(_signum, _frame):
     raise KeyboardInterrupt
 
 
+def chromium_argument(value: str) -> str:
+    switch, _, _ = value.partition("=")
+    if not switch.startswith("--") or switch == "--":
+        raise argparse.ArgumentTypeError("Use --chromium-arg=--flag or --chromium-arg=--flag=value.")
+    if switch in ("--kiosk", "--user-data-dir", "--ozone-platform"):
+        raise argparse.ArgumentTypeError(f"{switch} is set by the kiosk launcher.")
+    return value
+
+
 def main():
     parser = argparse.ArgumentParser(description="Run the No Chultwi kiosk and its local admin API.")
     parser.add_argument("--config", type=Path, default=Path.home() / ".config/no-chultwi/kiosk.json")
     parser.add_argument("--windowed", action="store_true", help="Start in a regular window for setup.")
+    parser.add_argument(
+        "--chromium-profile", type=Path, default=Path.home() / ".local/share/no-chultwi/chromium",
+        help="Chromium user data directory shared by both modes.",
+    )
+    parser.add_argument(
+        "--chromium-arg", type=chromium_argument, action="append", default=[], metavar="SWITCH",
+        help="Extra Chromium switch for both modes. Pass as --chromium-arg=--flag=value; repeat as needed.",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     signal.signal(signal.SIGTERM, interrupt)
@@ -330,8 +349,7 @@ def main():
         if not executable:
             raise ValueError("Chromium is not installed.")
 
-        profile = Path.home() / ".local/share/no-chultwi/chromium"
-        chromium = Chromium(executable, config.url, profile)
+        chromium = Chromium(executable, config.url, args.chromium_profile.expanduser(), tuple(args.chromium_arg))
         try:
             with KioskAdminServer(config, chromium) as server:
                 chromium.start(kiosk=not args.windowed)

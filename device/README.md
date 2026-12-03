@@ -47,6 +47,8 @@
    /usr/bin/python3 "$HOME/.local/lib/no-chultwi/kiosk_admin.py" >> "$HOME/.local/state/no-chultwi/kiosk.log" 2>&1 &
    ```
 
+   기존 Chromium 사용자 데이터 디렉터리는 `--chromium-profile "$HOME/.config/attendance-kiosk"`처럼 지정합니다. 기존 스위치도 `--chromium-arg=--force-device-scale-factor=0.95` 형식으로 하나씩 전달할 수 있습니다. 지정한 디렉터리와 스위치는 일반 창과 키오스크 모드에 모두 적용됩니다. [Chromium 사용자 데이터 디렉터리 문서](https://chromium.googlesource.com/chromium/src/+/main/docs/user_data_dir.md)
+
 ## 관리자 API
 
 API는 `127.0.0.1:8765`에서 설정한 운영 주소의 요청을 받습니다. 인증으로 받은 토큰은 2분 동안 유효하며, 기기 명령 하나가 접수되면 만료됩니다.
