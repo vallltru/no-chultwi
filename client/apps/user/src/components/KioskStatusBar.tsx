@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { HStack, Text } from '@seed-design/react'
+import { KioskAdminOptions } from './KioskAdminOptions'
 import './KioskStatusBar.css'
 
 const CLASSROOM_NAME = '37-나601'
@@ -23,7 +24,7 @@ const formatCurrentTime = (date: Date) => {
   return `${parts.month}월 ${parts.day}일 (${parts.weekday}) ${parts.hour}:${parts.minute}:${parts.second}`
 }
 
-export function KioskStatusBar() {
+export function KioskStatusBar({ isActive }: { isActive: boolean }) {
   const [now, setNow] = useState(() => new Date())
 
   useEffect(() => {
@@ -47,9 +48,13 @@ export function KioskStatusBar() {
       justify="space-between"
       gap="x2"
     >
-      <Text as="span" textStyle="t4Regular" color="fg.neutralMuted">
-        {CLASSROOM_NAME}
-      </Text>
+      {isActive ? (
+        <KioskAdminOptions classroomName={CLASSROOM_NAME} />
+      ) : (
+        <Text as="span" textStyle="t4Regular" color="fg.neutralMuted">
+          {CLASSROOM_NAME}
+        </Text>
+      )}
       <Text as="span" className="kiosk-status-bar__time" textStyle="t4Regular" color="fg.neutralMuted">
         {formatCurrentTime(now)}
       </Text>

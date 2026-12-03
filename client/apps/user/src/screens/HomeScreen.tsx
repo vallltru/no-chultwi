@@ -11,7 +11,7 @@ type HomeScreenProps = {
 export const HomeScreen = ({ isActive, onStart }: HomeScreenProps) => {
   return (
     <VStack height="full" justify="space-between">
-      <KioskStatusBar />
+      <KioskStatusBar isActive={isActive} />
       <Box flexGrow={1} />
 
       <VStack

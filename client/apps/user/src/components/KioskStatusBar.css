@@ -9,3 +9,19 @@
 .kiosk-status-bar__time {
   font-variant-numeric: tabular-nums;
 }
+
+.kiosk-status-bar__classroom {
+  margin: -12px;
+  padding: 12px;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.kiosk-admin-options__overlay {
+  pointer-events: auto;
+  white-space: normal;
+}
