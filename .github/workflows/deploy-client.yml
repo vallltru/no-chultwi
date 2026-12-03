@@ -59,7 +59,7 @@ jobs:
           printf '%s\n' '{"version":3}' > "$output_dir/config.json"
 
       - name: Install Vercel CLI
-        run: npm install --global vercel@58.4.4
+        run: npm install --global --prefix "$RUNNER_TEMP/vercel-cli" vercel@58.4.4
 
       - name: Deploy to Vercel
         env:
@@ -71,4 +71,5 @@ jobs:
           : "${VERCEL_ORG_ID:?Set the VERCEL_ORG_ID repository secret.}"
           : "${VERCEL_PROJECT_ID:?Set the Vercel project ID secret for $APP.}"
 
-          vercel deploy --cwd "$RUNNER_TEMP/vercel" --prebuilt --prod --yes --token "$VERCEL_TOKEN"
+          "$RUNNER_TEMP/vercel-cli/bin/vercel" deploy \
+            --cwd "$RUNNER_TEMP/vercel" --prebuilt --prod --yes --token "$VERCEL_TOKEN"
