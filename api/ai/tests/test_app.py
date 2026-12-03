@@ -36,22 +36,37 @@ class AiServiceTest(unittest.TestCase):
     def setUp(self):
         self._env_backup = {
             key: os.environ.get(key)
-            for key in ("AI_INTERNAL_SECRET", "AI_ALLOW_MOCK_FALLBACK", "AI_DISABLE_MODEL_LOAD")
+            for key in (
+                "AI_INTERNAL_SECRET",
+                "AI_ALLOW_MOCK_FALLBACK",
+                "AI_DISABLE_MODEL_LOAD",
+                "AI_DET_SIZE",
+                "AI_MAX_CONCURRENT_INFERENCES",
+                "INSIGHTFACE_HOME",
+            )
         }
         os.environ["AI_DISABLE_MODEL_LOAD"] = "true"
-        os.environ.pop("AI_INTERNAL_SECRET", None)
-        os.environ.pop("AI_ALLOW_MOCK_FALLBACK", None)
+        for key in (
+            "AI_INTERNAL_SECRET",
+            "AI_ALLOW_MOCK_FALLBACK",
+            "AI_DET_SIZE",
+            "AI_MAX_CONCURRENT_INFERENCES",
+            "INSIGHTFACE_HOME",
+        ):
+            os.environ.pop(key, None)
 
         ai_app.face_analyzer = None
         ai_app.onnx_session = None
         ai_app.input_tensor_name = None
         ai_app.output_tensor_name = None
+        ai_app.inference_semaphore = None
 
     def tearDown(self):
         ai_app.face_analyzer = None
         ai_app.onnx_session = None
         ai_app.input_tensor_name = None
         ai_app.output_tensor_name = None
+        ai_app.inference_semaphore = None
 
         for key, value in self._env_backup.items():
             if value is None:
@@ -209,6 +224,39 @@ class AiServiceTest(unittest.TestCase):
             self.assertEqual(res.status_code, 200)
             self.assertFalse(res.json()["success"])
             self.assertEqual(res.json()["message"], "NO_FACE_DETECTED")
+
+    def test_det_size_defaults_to_320_and_respects_env_and_bounds(self):
+        self.assertEqual(ai_app.get_det_size(), (320, 320))
+
+        os.environ["AI_DET_SIZE"] = "640"
+        self.assertEqual(ai_app.get_det_size(), (640, 640))
+
+        os.environ["AI_DET_SIZE"] = "invalid"
+        self.assertEqual(ai_app.get_det_size(), (320, 320))
+
+        os.environ["AI_DET_SIZE"] = "80"
+        self.assertEqual(ai_app.get_det_size(), (160, 160))
+
+        os.environ["AI_DET_SIZE"] = "2048"
+        self.assertEqual(ai_app.get_det_size(), (1280, 1280))
+
+    def test_max_concurrent_inferences_defaults_to_2_and_respects_env(self):
+        self.assertEqual(ai_app.get_max_concurrent_inferences(), 2)
+
+        os.environ["AI_MAX_CONCURRENT_INFERENCES"] = "1"
+        self.assertEqual(ai_app.get_max_concurrent_inferences(), 1)
+        with TestClient(ai_app.app):
+            self.assertIsNotNone(ai_app.inference_semaphore)
+            self.assertEqual(ai_app.inference_semaphore._value, 1)
+
+        os.environ["AI_MAX_CONCURRENT_INFERENCES"] = "0"
+        self.assertEqual(ai_app.get_max_concurrent_inferences(), 2)
+
+        os.environ["AI_MAX_CONCURRENT_INFERENCES"] = "-3"
+        self.assertEqual(ai_app.get_max_concurrent_inferences(), 2)
+
+        os.environ["AI_MAX_CONCURRENT_INFERENCES"] = "abc"
+        self.assertEqual(ai_app.get_max_concurrent_inferences(), 2)
 
 
 if __name__ == "__main__":

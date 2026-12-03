@@ -1,5 +1,30 @@
 services:
-  # Spring Boot 백엔드 서버 (AWS EC2 t3.small + 외부 AWS RDS MySQL 8.4 연동)
+  # 1. AI 얼굴인식 추론 사이드카 (InsightFace buffalo_s + ONNX Runtime CPU, 내부 네트워크 전용)
+  ai:
+    image: ${AI_DOCKER_IMAGE:?AI_DOCKER_IMAGE is required}
+    container_name: nochultwi-ai
+    restart: unless-stopped
+    expose:
+      - "8000"
+    environment:
+      AI_INTERNAL_SECRET: ${AI_INTERNAL_SECRET:-}
+      AI_ALLOW_MOCK_FALLBACK: "false"
+      AI_DET_SIZE: ${AI_DET_SIZE:-320}
+      AI_MAX_CONCURRENT_INFERENCES: ${AI_MAX_CONCURRENT_INFERENCES:-2}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import json, urllib.request; data = json.load(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)); assert data.get('status') == 'UP' and data.get('model_loaded') is True"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # 2. Spring Boot 백엔드 서버 (AWS EC2 t3.small + 외부 AWS RDS MySQL 8.4 연동)
   backend:
     image: ${DOCKER_IMAGE:?DOCKER_IMAGE is required}
     container_name: nochultwi-backend
@@ -13,9 +38,12 @@ services:
       DB_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173}
       SCHOOL_UOS_API_KEY: ${SCHOOL_UOS_API_KEY:-}
-      AI_FACE_ENABLED: ${AI_FACE_ENABLED:-false}
-      AI_FACE_SERVER_URL: ${AI_FACE_SERVER_URL:-http://localhost:8000}
+      AI_FACE_ENABLED: ${AI_FACE_ENABLED:-true}
+      AI_FACE_SERVER_URL: ${AI_FACE_SERVER_URL:-http://ai:8000}
       AI_SIMILARITY_THRESHOLD: ${AI_SIMILARITY_THRESHOLD:-0.42}
       AI_INTERNAL_SECRET: ${AI_INTERNAL_SECRET:-}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-7200}
+    depends_on:
+      ai:
+        condition: service_healthy

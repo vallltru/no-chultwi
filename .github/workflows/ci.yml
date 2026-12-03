@@ -5,6 +5,10 @@ on:
     branches:
       - dev
       - main
+    paths:
+      - 'api/**'
+      - '!api/**/*.md'
+      - '.github/workflows/ci.yml'
   workflow_dispatch:
 
 concurrency:
