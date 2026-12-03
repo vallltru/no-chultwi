@@ -1,17 +1,20 @@
 import { ActionButton, Avatar, Box, HStack, IdentityPlaceholder, Text, VStack } from '@seed-design/react'
+import type { RecognitionCandidate } from '../api/kioskAttendance'
 
 type RecognitionConfirmationScreenProps = {
-  student: {
-    name: string
-    department: string
-    admissionYear: string
-  }
+  student: RecognitionCandidate
+  feedback: string
+  isSubmitting: boolean
+  isActive: boolean
   onReject: () => void
   onConfirm: () => void
 }
 
 export const RecognitionConfirmationScreen = ({
   student,
+  feedback,
+  isSubmitting,
+  isActive,
   onReject,
   onConfirm,
 }: RecognitionConfirmationScreenProps) => {
@@ -47,7 +50,7 @@ export const RecognitionConfirmationScreen = ({
               {student.name}
             </Text>
             <Text textStyle="t5Regular" color="fg.neutral">
-              {student.department} {student.admissionYear}
+              {student.department} {String(student.admissionYear).slice(-2)}학번
             </Text>
           </VStack>
         </HStack>
@@ -55,12 +58,13 @@ export const RecognitionConfirmationScreen = ({
 
       <Box flexGrow={4} />
 
+      {feedback && <Text as="p" role="alert" textStyle="t5Regular" color="fg.critical" align="center">{feedback}</Text>}
       <HStack width="full" gap="x3">
-        <ActionButton type="button" size="large" variant="neutralWeak" style={{ flex: 1 }} onClick={onReject}>
+        <ActionButton type="button" size="large" variant="neutralWeak" style={{ flex: 1 }} disabled={!isActive || isSubmitting} onClick={onReject}>
           제가 아니에요
         </ActionButton>
-        <ActionButton type="button" size="large" variant="brandSolid" style={{ flex: 1 }} onClick={onConfirm}>
-          전자출결
+        <ActionButton type="button" size="large" variant="brandSolid" style={{ flex: 1 }} disabled={!isActive || isSubmitting} onClick={onConfirm}>
+          {isSubmitting ? '처리 중' : feedback ? '다시 시도' : '전자출결'}
         </ActionButton>
       </HStack>
     </VStack>

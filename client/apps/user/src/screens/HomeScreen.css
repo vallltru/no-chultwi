@@ -23,6 +23,11 @@
   pointer-events: none;
 }
 
+.home-start-button:disabled::before,
+.home-start-button:disabled::after {
+  display: none;
+}
+
 .home-start-button::before {
   z-index: -2;
   opacity: 0.4;

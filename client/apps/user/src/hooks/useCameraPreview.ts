@@ -47,24 +47,45 @@ export function useCameraPreview(enabled: boolean) {
   const captureImage = useCallback(async (): Promise<Blob | null> => {
     if (!enabled || status !== 'ready' || !videoElement?.srcObject) return null
 
-    const { readyState, videoWidth, videoHeight } = videoElement
-    if (readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !videoWidth || !videoHeight) {
+    const { readyState, videoWidth, videoHeight, clientWidth, clientHeight } = videoElement
+    const guideSize = Math.min(clientWidth, clientHeight)
+    const sourceSize = Math.min(videoWidth, videoHeight)
+    if (readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !sourceSize || !guideSize) {
       return null
     }
 
     const canvas = document.createElement('canvas')
-    const swapDimensions = CAMERA_ROTATION_DEGREES !== 0
-    canvas.width = swapDimensions ? videoHeight : videoWidth
-    canvas.height = swapDimensions ? videoWidth : videoHeight
+    canvas.width = guideSize
+    canvas.height = guideSize
 
     const context = canvas.getContext('2d')
     if (!context) return null
 
-    context.translate(canvas.width / 2, canvas.height / 2)
+    // The round guide shows a centered, object-fit: cover square.
+    // Match the preview's scaleX(-1) rotate(...) transform around its center.
+    const halfGuide = guideSize / 2
+    context.translate(halfGuide, halfGuide)
+    context.scale(-1, 1)
     context.rotate(CAMERA_ROTATION_DEGREES * Math.PI / 180)
-    context.drawImage(videoElement, -videoWidth / 2, -videoHeight / 2)
+    context.drawImage(
+      videoElement,
+      (videoWidth - sourceSize) / 2,
+      (videoHeight - sourceSize) / 2,
+      sourceSize,
+      sourceSize,
+      -halfGuide,
+      -halfGuide,
+      guideSize,
+      guideSize,
+    )
 
-    return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg'))
+    return new Promise((resolve) => {
+      canvas.toBlob((image) => {
+        canvas.width = 0
+        canvas.height = 0
+        resolve(image)
+      }, 'image/jpeg')
+    })
   }, [enabled, status, videoElement])
 
   useEffect(() => {

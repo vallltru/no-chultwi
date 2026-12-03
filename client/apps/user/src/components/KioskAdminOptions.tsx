@@ -26,7 +26,10 @@ const ADMIN_ACTIONS: { action: AdminAction; label: string }[] = [
   { action: 'poweroff', label: '기기 종료' },
 ]
 
-export function KioskAdminOptions({ classroomName }: { classroomName: string }) {
+export function KioskAdminOptions({ classroomName, onOpenSetup }: {
+  classroomName: string
+  onOpenSetup: () => void
+}) {
   const [overlay, setOverlay] = useState<AdminOverlay>(null)
   const [pin, setPin] = useState('')
   const [feedback, setFeedback] = useState('')
@@ -218,6 +221,13 @@ export function KioskAdminOptions({ classroomName }: { classroomName: string }) 
             </SwipeableMenuSheet.Header>
             <SwipeableMenuSheet.List>
               <SwipeableMenuSheet.Group labelAlign="center">
+                <SwipeableMenuSheet.Item asChild>
+                  <button type="button" disabled={isPending} onClick={() => { dismiss(); onOpenSetup() }}>
+                    <SwipeableMenuSheet.ItemContent>
+                      <SwipeableMenuSheet.ItemLabel>출석 단말기 설정</SwipeableMenuSheet.ItemLabel>
+                    </SwipeableMenuSheet.ItemContent>
+                  </button>
+                </SwipeableMenuSheet.Item>
                 {ADMIN_ACTIONS.map(({ action, label }) => (
                   <SwipeableMenuSheet.Item key={action} asChild tone={action === 'poweroff' ? 'critical' : undefined}>
                     <button type="button" disabled={isPending} onClick={() => selectAction(action)}>

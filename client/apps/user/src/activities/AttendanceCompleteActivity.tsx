@@ -1,21 +1,33 @@
 import { useEffect, useRef, useState } from 'react'
-import { useActivity, type ActivityComponentType } from '@stackflow/react'
+import { useActivity, useActivityParams, type ActivityComponentType } from '@stackflow/react'
 import { AttendanceCompleteScreen } from '../screens/AttendanceCompleteScreen'
 import { KioskActivityFrame } from './KioskActivityFrame'
 import { useReturnHome } from './useReturnHome'
 
 const AUTO_RETURN_DELAY_MS = 5000
 
-const formatCompletionTime = (date: Date) =>
-    `${date.getHours()}시 ${String(date.getMinutes()).padStart(2, '0')}분`
+const completionTimeFormatter = new Intl.DateTimeFormat('ko-KR', {
+    timeZone: 'Asia/Seoul',
+    hour: 'numeric',
+    minute: '2-digit',
+    hourCycle: 'h23',
+})
+
+function formatCompletionTime(checkedInAt?: string) {
+    if (!checkedInAt || !Number.isFinite(Date.parse(checkedInAt))) return undefined
+    const parts = completionTimeFormatter.formatToParts(new Date(checkedInAt))
+    const hour = parts.find(({ type }) => type === 'hour')?.value
+    const minute = parts.find(({ type }) => type === 'minute')?.value
+    return `${hour}시 ${minute}분`
+}
 
 export const AttendanceCompleteActivity: ActivityComponentType<'AttendanceComplete'> =
     () => {
         const { isTop, transitionState } = useActivity()
+        const { result, status, checkedInAt } = useActivityParams<'AttendanceComplete'>()
         const returnHome = useReturnHome()
         const returnHomeRef = useRef(returnHome)
         const [secondsRemaining, setSecondsRemaining] = useState(5)
-        const [completedTimeLabel, setCompletedTimeLabel] = useState(() => formatCompletionTime(new Date()))
         const isActive = isTop && transitionState === 'enter-done'
 
         useEffect(() => {
@@ -26,7 +38,6 @@ export const AttendanceCompleteActivity: ActivityComponentType<'AttendanceComple
             if (!isActive) return
 
             setSecondsRemaining(5)
-            setCompletedTimeLabel(formatCompletionTime(new Date()))
 
             const secondTimer = window.setTimeout(() => setSecondsRemaining(4), 1000)
             const thirdTimer = window.setTimeout(() => setSecondsRemaining(3), 2000)
@@ -46,7 +57,9 @@ export const AttendanceCompleteActivity: ActivityComponentType<'AttendanceComple
         return (
             <KioskActivityFrame lightOnly>
                 <AttendanceCompleteScreen
-                    completedTimeLabel={completedTimeLabel}
+                    completedTimeLabel={formatCompletionTime(checkedInAt)}
+                    alreadyCheckedIn={result === 'ALREADY_CHECKED_IN'}
+                    status={status}
                     secondsRemaining={secondsRemaining}
                     onConfirm={returnHome}
                 />

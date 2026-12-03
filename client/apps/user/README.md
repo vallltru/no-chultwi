@@ -1,4 +1,10 @@
-# React + TypeScript + Vite
+# 출석 키오스크
+
+`client` 디렉터리에서 `pnpm --filter user dev`를 실행한 뒤 로컬 브라우저에서 `http://localhost:5173`을 엽니다. 홈의 **단말기 설정**에서 발급받은 ID와 키를 저장하면 배정된 강의실의 현재 차시를 조회합니다. 이미 연결된 기기에서 설정을 바꾸려면 기기 관리자 메뉴의 **출석 단말기 설정**을 사용합니다. 인증값은 설정한 브라우저 프로필에 저장됩니다.
+
+로컬 Vite 프록시와 Vercel 사용자 앱 배포 워크플로는 `/api/v1/kiosk` 요청을 실서버 `http://43.203.41.116:8080`으로 전달합니다. 백엔드 주소가 바뀌면 로컬에서는 `apps/user/.env.local` 또는 셸 환경에, Vercel 배포에서는 GitHub Actions 저장소 변수에 `KIOSK_API_ORIGIN`을 지정합니다. 얼굴 이미지와 단말기 인증 헤더를 프록시에서 백엔드까지 암호화하려면 HTTPS 백엔드 주소를 설정합니다.
+
+## React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 

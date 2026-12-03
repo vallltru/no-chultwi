@@ -5,13 +5,22 @@ import './HomeScreen.css'
 
 type HomeScreenProps = {
   isActive: boolean
+  classroomName: string
+  courseName?: string
+  statusMessage?: string
+  canStart: boolean
   onStart: () => void
+  onOpenSetup: () => void
+  onResolveStatus?: () => void
+  resolveLabel: string
 }
 
-export const HomeScreen = ({ isActive, onStart }: HomeScreenProps) => {
+export const HomeScreen = ({
+  isActive, classroomName, courseName, statusMessage, canStart, onStart, onOpenSetup, onResolveStatus, resolveLabel,
+}: HomeScreenProps) => {
   return (
     <VStack height="full" justify="space-between">
-      <KioskStatusBar isActive={isActive} />
+      <KioskStatusBar isActive={isActive} classroomName={classroomName} onOpenSetup={onOpenSetup} />
       <Box flexGrow={1} />
 
       <VStack
@@ -31,19 +40,28 @@ export const HomeScreen = ({ isActive, onStart }: HomeScreenProps) => {
           </Text>
         </VStack>
 
-        <Text as="p" textStyle="t8Regular" color="fg.neutralSubtle">
-          창의공학기초설계(30)
-        </Text>
+        {courseName && (
+          <Text as="p" textStyle="t8Regular" color="fg.neutralSubtle">{courseName}</Text>
+        )}
+        {statusMessage && (
+          <Text as="p" textStyle="t5Regular" color="fg.neutralSubtle" role="status">{statusMessage}</Text>
+        )}
+        {onResolveStatus && (
+          <ActionButton type="button" variant="neutralWeak" onClick={onResolveStatus}>
+            {resolveLabel}
+          </ActionButton>
+        )}
       </VStack>
 
       <Box flexGrow={2} />
 
       <ActionButton
         className="home-start-button"
-        data-attention={isActive}
+        data-attention={isActive && canStart}
         type="button"
         size="large"
         variant="brandSolid"
+        disabled={!canStart || !isActive}
         onClick={onStart}
       >
         <Box as="span" className="home-start-button__ripple" aria-hidden="true" />

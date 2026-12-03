@@ -16,10 +16,9 @@ type FaceRecognitionScreenProps = {
   result: FaceRecognitionResult | null
   onRetry: () => void
   onReturnHome: () => void
-  onForceNext: () => void
 }
 
-const resultMessages: Record<FaceRecognitionResult, { title: string; description: string }> = {
+const resultMessages: Record<FaceRecognitionResult['kind'], { title: string; description: string }> = {
   success: {
     title: '인식완료!',
     description: '',
@@ -27,6 +26,14 @@ const resultMessages: Record<FaceRecognitionResult, { title: string; description
   'not-recognized': {
     title: '얼굴을 인식하지 못했어요',
     description: '얼굴이 잘 보이도록 한 뒤 다시 시도해 주세요',
+  },
+  'attendance-locked': {
+    title: '출결 상태를 확인해 주세요',
+    description: '관리자에게 출결 상태를 문의해 주세요',
+  },
+  'request-error': {
+    title: '얼굴 확인을 완료하지 못했어요',
+    description: '잠시 후 다시 시도해 주세요',
   },
   'camera-denied': {
     title: '카메라 권한이 필요해요',
@@ -49,9 +56,8 @@ export const FaceRecognitionScreen = ({
   result,
   onRetry,
   onReturnHome,
-  onForceNext,
 }: FaceRecognitionScreenProps) => {
-  const resultMessage = result ? resultMessages[result] : null
+  const resultMessage = result ? resultMessages[result.kind] : null
 
   return (
     <VStack
@@ -69,7 +75,7 @@ export const FaceRecognitionScreen = ({
           <Box className="face-recognition__wave face-recognition__wave--scanning" />
         </Box>
         {result && (
-          <Box key={result} className="face-recognition__result-field">
+          <Box key={result.kind} className="face-recognition__result-field">
             <Box className="face-recognition__wave face-recognition__wave--result" />
           </Box>
         )}
@@ -108,9 +114,9 @@ export const FaceRecognitionScreen = ({
             )}
           </Box>
           {result && (
-            <Box key={result} className="face-recognition__result-icon" aria-hidden="true">
+            <Box key={result.kind} className="face-recognition__result-icon" aria-hidden="true">
               <Icon
-                svg={result === 'success'
+                svg={result.kind === 'success'
                   ? <IconCheckmarkCircleFill />
                   : <IconExclamationmarkCircleFill />}
                 size="full"
@@ -159,27 +165,22 @@ export const FaceRecognitionScreen = ({
               </Text>
               {resultMessage && (
                 <Text as="span" className="face-recognition__result-copy">
-                  {resultMessage.description}
+                  {result?.description ?? resultMessage.description}
                 </Text>
               )}
             </Text>
           </VStack>
-          {result && result !== 'success' && (
-            <VStack align="center" gap="x3">
-              <HStack gap="spacingX.betweenChips">
-                <ActionButton layout="iconOnly" aria-label="홈으로 이동하기" variant="neutralWeak" onClick={onReturnHome}>
-                  <Icon svg={<IconHouseLine />} />
-                </ActionButton>
+          {result?.kind !== 'success' && (
+            <HStack gap="spacingX.betweenChips">
+              <ActionButton layout="iconOnly" aria-label="홈으로 이동하기" variant="neutralWeak" onClick={onReturnHome}>
+                <Icon svg={<IconHouseLine />} />
+              </ActionButton>
+              {result && !result.homeOnly && (
                 <ActionButton type="button" variant="neutralSolid" onClick={onRetry}>
                   다시 시도하기
                 </ActionButton>
-              </HStack>
-              {import.meta.env.DEV && (
-                <ActionButton type="button" variant="neutralWeak" onClick={onForceNext}>
-                  다음 화면으로 (개발용)
-                </ActionButton>
               )}
-            </VStack>
+            </HStack>
           )}
         </VStack>
       </VStack>

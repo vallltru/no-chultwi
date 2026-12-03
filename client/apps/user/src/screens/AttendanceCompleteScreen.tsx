@@ -1,18 +1,25 @@
 import { IconCheckmarkCircleFill } from '@karrotmarket/react-monochrome-icon'
 import { ActionButton, Box, Icon, Text, VStack } from '@seed-design/react'
+import type { AttendanceStatus } from '../api/kioskAttendance'
 import './AttendanceCompleteScreen.css'
 
 type AttendanceCompleteScreenProps = {
-  completedTimeLabel: string
+  completedTimeLabel?: string
+  alreadyCheckedIn: boolean
+  status: AttendanceStatus
   secondsRemaining: number
   onConfirm: () => void
 }
 
 export const AttendanceCompleteScreen = ({
   completedTimeLabel,
+  alreadyCheckedIn,
+  status,
   secondsRemaining,
   onConfirm,
 }: AttendanceCompleteScreenProps) => {
+  const statusLabel = status === 'LATE' ? '지각' : '출석'
+
   return (
     <VStack className="attendance-complete" height="full" width="full">
       <Box flexGrow={2} />
@@ -25,10 +32,10 @@ export const AttendanceCompleteScreen = ({
         </Box>
         <VStack align="center" gap="x2">
           <Text as="h1" textStyle="t12Bold" color="fg.neutral" align="center">
-            출결 확인 완료
+            {alreadyCheckedIn ? '이미 출결이 확인됐어요' : '출결 확인 완료'}
           </Text>
           <Text as="p" textStyle="t6Regular" color="fg.neutralSubtle" align="center">
-            {completedTimeLabel}으로 출결 확인을 완료했어요
+            {completedTimeLabel ? `${completedTimeLabel}에 ` : ''}{statusLabel} 처리됐어요
           </Text>
         </VStack>
       </VStack>

@@ -3,8 +3,6 @@ import { HStack, Text } from '@seed-design/react'
 import { KioskAdminOptions } from './KioskAdminOptions'
 import './KioskStatusBar.css'
 
-const CLASSROOM_NAME = '37-나601'
-
 const seoulDateFormatter = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
   month: 'numeric',
@@ -24,7 +22,11 @@ const formatCurrentTime = (date: Date) => {
   return `${parts.month}월 ${parts.day}일 (${parts.weekday}) ${parts.hour}:${parts.minute}:${parts.second}`
 }
 
-export function KioskStatusBar({ isActive }: { isActive: boolean }) {
+export function KioskStatusBar({ isActive, classroomName, onOpenSetup }: {
+  isActive: boolean
+  classroomName: string
+  onOpenSetup: () => void
+}) {
   const [now, setNow] = useState(() => new Date())
 
   useEffect(() => {
@@ -49,10 +51,10 @@ export function KioskStatusBar({ isActive }: { isActive: boolean }) {
       gap="x2"
     >
       {isActive ? (
-        <KioskAdminOptions classroomName={CLASSROOM_NAME} />
+        <KioskAdminOptions classroomName={classroomName} onOpenSetup={onOpenSetup} />
       ) : (
         <Text as="span" textStyle="t4Regular" color="fg.neutralMuted">
-          {CLASSROOM_NAME}
+          {classroomName}
         </Text>
       )}
       <Text as="span" className="kiosk-status-bar__time" textStyle="t4Regular" color="fg.neutralMuted">
