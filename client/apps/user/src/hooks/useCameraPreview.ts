@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 
+const configuredRotation = import.meta.env.VITE_CAMERA_ROTATION_DEGREES
+export const CAMERA_ROTATION_DEGREES =
+  configuredRotation === '-90' || configuredRotation === '0' ? Number(configuredRotation) : 90
+
 export type CameraPreviewStatus =
   | 'idle'
   | 'starting'
@@ -39,6 +43,29 @@ export function useCameraPreview(enabled: boolean) {
     setStatus('starting')
     setRequest((value) => value + 1)
   }, [])
+
+  const captureImage = useCallback(async (): Promise<Blob | null> => {
+    if (!enabled || status !== 'ready' || !videoElement?.srcObject) return null
+
+    const { readyState, videoWidth, videoHeight } = videoElement
+    if (readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !videoWidth || !videoHeight) {
+      return null
+    }
+
+    const canvas = document.createElement('canvas')
+    const swapDimensions = CAMERA_ROTATION_DEGREES !== 0
+    canvas.width = swapDimensions ? videoHeight : videoWidth
+    canvas.height = swapDimensions ? videoWidth : videoHeight
+
+    const context = canvas.getContext('2d')
+    if (!context) return null
+
+    context.translate(canvas.width / 2, canvas.height / 2)
+    context.rotate(CAMERA_ROTATION_DEGREES * Math.PI / 180)
+    context.drawImage(videoElement, -videoWidth / 2, -videoHeight / 2)
+
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg'))
+  }, [enabled, status, videoElement])
 
   useEffect(() => {
     if (!enabled || !videoElement) return
@@ -133,5 +160,5 @@ export function useCameraPreview(enabled: boolean) {
     }
   }, [enabled, request, videoElement])
 
-  return { videoRef, status: enabled ? status : 'idle', retry } as const
+  return { videoRef, status: enabled ? status : 'idle', retry, captureImage } as const
 }

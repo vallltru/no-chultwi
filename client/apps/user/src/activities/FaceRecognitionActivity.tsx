@@ -19,7 +19,7 @@ export const FaceRecognitionActivity: ActivityComponentType<'FaceRecognition'> =
     const { push } = useFlow()
     const returnHome = useReturnHome()
     const isActive = isTop && transitionState === 'enter-done'
-    const { videoRef, status: cameraStatus, retry: retryCamera } = useCameraPreview(isActive)
+    const { videoRef, status: cameraStatus, retry: retryCamera, captureImage } = useCameraPreview(isActive)
     const [result, setResult] = useState<FaceRecognitionResult | null>(null)
     const resultRef = useRef<FaceRecognitionResult | null>(null)
     const navigatedRef = useRef(false)
@@ -66,12 +66,19 @@ export const FaceRecognitionActivity: ActivityComponentType<'FaceRecognition'> =
         return
       }
 
-      const timer = window.setTimeout(() => {
-        finishRecognition(MOCK_RECOGNITION_RESULT)
+      let cancelled = false
+      const timer = window.setTimeout(async () => {
+        const image = await captureImage().catch(() => null)
+        if (!cancelled) {
+          finishRecognition(image ? MOCK_RECOGNITION_RESULT : 'camera-error')
+        }
       }, 3_000)
 
-      return () => window.clearTimeout(timer)
-    }, [cameraStatus, finishRecognition, isActive, result])
+      return () => {
+        cancelled = true
+        window.clearTimeout(timer)
+      }
+    }, [cameraStatus, captureImage, finishRecognition, isActive, result])
 
     useEffect(() => {
       if (

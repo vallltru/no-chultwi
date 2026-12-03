@@ -5,7 +5,7 @@ import {
   IconExclamationmarkCircleFill, IconHouseLine,
 } from '@karrotmarket/react-monochrome-icon'
 import {ActionButton, Box, HStack, Icon, Text, VStack} from '@seed-design/react'
-import type { CameraPreviewStatus } from '../hooks/useCameraPreview'
+import { CAMERA_ROTATION_DEGREES, type CameraPreviewStatus } from '../hooks/useCameraPreview'
 import type { FaceRecognitionResult } from '../types/faceRecognition'
 import './FaceRecognitionScreen.css'
 
@@ -37,7 +37,7 @@ const resultMessages: Record<FaceRecognitionResult, { title: string; description
     description: '카메라 연결과 다른 앱의 사용 여부를 확인해 주세요',
   },
   'camera-error': {
-    title: '카메라를 시작하지 못했어요',
+    title: '카메라를 사용하지 못했어요',
     description: '잠시 후 다시 시도해 주세요',
   },
 }
@@ -90,6 +90,7 @@ export const FaceRecognitionScreen = ({
             <video
               ref={videoRef}
               className="face-recognition__video"
+              style={{ transform: `scaleX(-1) rotate(${CAMERA_ROTATION_DEGREES}deg)` }}
               autoPlay
               muted
               playsInline
