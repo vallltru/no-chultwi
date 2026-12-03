@@ -57,10 +57,14 @@ public class AttendanceRecord extends BaseTimeEntity {
     @Column(name = "override_reason", length = 255)
     private String overrideReason;
 
+    @Column(name = "corrected_at")
+    private OffsetDateTime correctedAt;
+
     @Builder
     public AttendanceRecord(String sessionId, Long studentId, AttendanceStatus status,
                             AttendanceSource source, OffsetDateTime checkedInAt,
-                            boolean isManualOverride, String overrideReason) {
+                            boolean isManualOverride, String overrideReason,
+                            OffsetDateTime correctedAt) {
         this.sessionId = sessionId;
         this.studentId = studentId;
         this.status = status;
@@ -68,5 +72,14 @@ public class AttendanceRecord extends BaseTimeEntity {
         this.checkedInAt = checkedInAt;
         this.isManualOverride = isManualOverride;
         this.overrideReason = overrideReason;
+        this.correctedAt = correctedAt;
+    }
+
+    public void applyAdminCorrection(AttendanceStatus newStatus, String reason, OffsetDateTime correctedAt) {
+        this.status = newStatus;
+        this.source = AttendanceSource.ADMIN;
+        this.isManualOverride = true;
+        this.overrideReason = reason;
+        this.correctedAt = correctedAt;
     }
 }
