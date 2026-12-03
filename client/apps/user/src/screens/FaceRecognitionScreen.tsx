@@ -170,12 +170,12 @@ export const FaceRecognitionScreen = ({
               )}
             </Text>
           </VStack>
-          {result?.kind !== 'success' && (
+          {result && result.kind !== 'success' && (
             <HStack gap="spacingX.betweenChips">
               <ActionButton layout="iconOnly" aria-label="홈으로 이동하기" variant="neutralWeak" onClick={onReturnHome}>
                 <Icon svg={<IconHouseLine />} />
               </ActionButton>
-              {result && !result.homeOnly && (
+              {!result.homeOnly && (
                 <ActionButton type="button" variant="neutralSolid" onClick={onRetry}>
                   다시 시도하기
                 </ActionButton>
