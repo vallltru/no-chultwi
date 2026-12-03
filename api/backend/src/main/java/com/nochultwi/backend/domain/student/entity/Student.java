@@ -39,7 +39,7 @@ public class Student extends BaseTimeEntity {
     private int admissionYear;
 
     @Lob
-    @Column(name = "face_vector")
+    @Column(name = "face_vector", length = 65535)
     private byte[] faceVector;
 
     @Builder
