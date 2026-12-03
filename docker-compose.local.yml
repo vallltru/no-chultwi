@@ -1,0 +1,40 @@
+# 로컬 개발/검증 환경에서 Docker MySQL 8.4와 함께 prod 프로필을 테스트할 때 사용하는 선택적 오버라이드 파일
+# (deploy.yml은 docker-compose.yml만 EC2로 전송하므로 운영 배포에는 영향이 없습니다.)
+# 실행 예시 (.env에 MYSQL_ROOT_PASSWORD 설정 필요):
+#   DB_HOST=db DB_SSL_MODE=PREFERRED docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
+
+services:
+  db:
+    image: mysql:8.4
+    container_name: nochultwi-mysql-local
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-nochultwidb}
+      MYSQL_USER: ${MYSQL_USER:-nochultwi_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=64M
+      - --performance-schema=OFF
+      - --max-connections=50
+    ports:
+      # 외부 인터넷 차단, 로컬(127.0.0.1)에서만 접속 허용 (보안)
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  backend:
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  mysql_data:
