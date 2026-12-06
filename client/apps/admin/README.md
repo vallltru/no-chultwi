@@ -1,75 +1,31 @@
-# React + TypeScript + Vite
+# 노출튀 관리자
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+강의와 차시를 선택해 출결을 조회하고, 학생별 출결 상태를 사유와 함께 정정하는 앱입니다. 서버가 반환하는 전체 수강생 집계와 검색 결과 수를 함께 표시합니다.
 
-Currently, two official plugins are available:
+## 로컬 실행
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+백엔드를 실행한 뒤 저장소의 `client` 디렉터리에서 아래 명령을 실행합니다.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter admin dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+`http://localhost:5174`에서 관리자 계정으로 로그인합니다. 개발 서버는 `/api/v1/admin` 요청을 기본값 `http://localhost:8080`으로 전달합니다. 백엔드 주소가 다르면 `ADMIN_API_ORIGIN`을 설정해 개발 서버를 실행합니다.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```sh
+ADMIN_API_ORIGIN=http://localhost:8081 pnpm --filter admin dev
 ```
+
+## Vercel 배포
+
+[Deploy Client 워크플로](/.github/workflows/deploy-client.yml)에서 `admin`을 선택합니다. GitHub 저장소 변수 `ADMIN_API_ORIGIN`에는 `https://api.example.com` 형태의 HTTPS 출처를 등록합니다. GitHub 저장소 시크릿 `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_ADMIN_PROJECT_ID`는 관리자 Vercel 프로젝트에 맞게 설정합니다.
+
+워크플로가 관리자 API 6개를 동일 출처로 프록시하고 응답 캐시를 끕니다. Vercel 외부에서 정적 앱을 빌드해 브라우저가 백엔드에 직접 연결하는 경우에는 빌드 시 `VITE_API_BASE_URL`에 백엔드 HTTPS 출처를 지정하고, 백엔드의 `CORS_ALLOWED_ORIGINS`에 정확한 관리자 웹 출처를 등록합니다. 출처 형식에는 스킴과 호스트, 기본값과 다른 포트가 포함됩니다.
+
+## 운영 범위
+
+- `ROLE_ADMIN` 계정에는 전체 강의의 조회·정정 권한이 있습니다. 담당 강의별 권한이 필요한 학교 운영에는 서버 권한 범위가 필요합니다.
+- 세션은 메모리에 보관합니다. 새로고침, 로그아웃 또는 세션 만료 후에는 다시 로그인합니다.
+- 서버는 정정 사유와 이전·변경 상태를 감사 로그에 저장합니다. 현재 API로 화면에 표시할 수 있는 정정 정보는 기록 방식과 최근 정정 시각입니다.
+- 출결 집계는 현재 수강 명단과 등록된 차시를 기준으로 합니다. 학기의 공식 기록으로 사용하기 전에 차시 당시 명단의 보존, 차시 등록, 키오스크와 정정 요청이 겹칠 때의 처리 기준을 확정해야 합니다.

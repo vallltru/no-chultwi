@@ -47,6 +47,7 @@ jobs:
         working-directory: client
         env:
           KIOSK_API_ORIGIN: ${{ vars.KIOSK_API_ORIGIN }}
+          ADMIN_API_ORIGIN: ${{ vars.ADMIN_API_ORIGIN }}
         run: |
           if [[ "$APP" != admin && "$APP" != user ]]; then
             printf '::error::Select admin or user.\n'
@@ -78,7 +79,33 @@ jobs:
           console.log(JSON.stringify({ version: 3, routes }))
           JS
           else
-            printf '%s\n' '{"version":3}' > "$output_dir/config.json"
+            node --input-type=module - > "$output_dir/config.json" <<'JS'
+          const apiUrl = URL.parse(process.env.ADMIN_API_ORIGIN || '')
+          if (!apiUrl || apiUrl.protocol !== 'https:' || apiUrl.href !== `${apiUrl.origin}/`) {
+            console.error('::error::Set the ADMIN_API_ORIGIN repository variable to the HTTPS origin of the admin API (for example, https://api.example.com).')
+            process.exit(1)
+          }
+
+          const paths = [
+            ['POST', 'auth/login'],
+            ['GET', 'auth/me'],
+            ['GET', 'courses'],
+            ['GET', 'courses/[^/]+/sessions'],
+            ['GET', 'sessions/[^/]+/attendances'],
+            ['PATCH', 'sessions/[^/]+/attendances/[0-9]+'],
+          ]
+
+          const routes = paths.map(([method, path]) => ({
+            src: `^/api/v1/admin/(${path})$`,
+            dest: `${apiUrl.origin}/api/v1/admin/$1`,
+            methods: [method],
+            caseSensitive: true,
+            headers: { 'Cache-Control': 'no-store', 'x-vercel-enable-rewrite-caching': '0' },
+            transforms: [{ type: 'request.headers', op: 'delete', target: { key: 'origin' } }],
+          }))
+
+          console.log(JSON.stringify({ version: 3, routes }))
+          JS
           fi
 
       - name: Install Vercel CLI

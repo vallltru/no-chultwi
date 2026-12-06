@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@karrotmarket/react-monochrome-icon": "^1.30.0",
     "@seed-design/css": "^2.8.3",
     "@seed-design/react": "^2.5.0",
     "react": "^19.2.8",
