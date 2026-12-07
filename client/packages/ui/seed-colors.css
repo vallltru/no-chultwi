@@ -18,7 +18,7 @@
   --seed-color-palette-uos-gray-mist: #e7e7e0;
 }
 
-/* SEED's brand roles drive buttons, text, borders, and kiosk animations. */
+/* Shared SEED brand roles for buttons, text, and borders. */
 .app,
 .app [data-seed-color-mode='light-only'] {
   --seed-color-fg-brand: var(--seed-color-palette-uos-blue);
