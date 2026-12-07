@@ -59,27 +59,35 @@ jobs:
           mkdir -p "$output_dir/static"
           cp -a "apps/$APP/dist/." "$output_dir/static/"
 
-          if [[ "$APP" == user ]]; then
-            node --input-type=module - > "$output_dir/config.json" <<'JS'
+          node --input-type=module - > "$output_dir/config.json" <<'JS'
           const origin = new URL(process.env.KIOSK_API_ORIGIN || 'http://43.203.41.116:8080').origin
-          const pathsByMethod = [
-            ['GET', 'current-session'],
-            ['POST', 'recognitions|check-ins'],
-          ]
+          const isAdmin = process.env.APP === 'admin'
+          const prefix = isAdmin ? '/api/v1/admin' : '/api/v1/kiosk'
+          const pathsByMethod = isAdmin
+            ? [
+                ['POST', 'auth/login'],
+                ['GET', 'auth/me'],
+                ['GET', 'courses'],
+                ['GET', 'courses/[^/]+/sessions'],
+                ['GET', 'sessions/[^/]+/attendances'],
+                ['PATCH', 'sessions/[^/]+/attendances/[0-9]+'],
+              ]
+            : [
+                ['GET', 'current-session'],
+                ['POST', 'recognitions|check-ins'],
+              ]
 
-          const routes = pathsByMethod.map(([method, paths]) => ({
-            src: `^/api/v1/kiosk/(${paths})$`,
-            dest: `${origin}/api/v1/kiosk/$1`,
+          const routes = pathsByMethod.map(([method, path]) => ({
+            src: `^${prefix}/(${path})$`,
+            dest: `${origin}${prefix}/$1`,
             methods: [method],
+            caseSensitive: isAdmin || undefined,
             headers: { 'Cache-Control': 'no-store', 'x-vercel-enable-rewrite-caching': '0' },
             transforms: [{ type: 'request.headers', op: 'delete', target: { key: 'origin' } }],
           }))
 
           console.log(JSON.stringify({ version: 3, routes }))
           JS
-          else
-            printf '%s\n' '{"version":3}' > "$output_dir/config.json"
-          fi
 
       - name: Install Vercel CLI
         run: npm install --global --prefix "$RUNNER_TEMP/vercel-cli" vercel@58.4.4

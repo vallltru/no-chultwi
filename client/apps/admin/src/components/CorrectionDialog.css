@@ -1,0 +1,43 @@
+.correction-dialog {
+  max-height: min(90dvh, 48rem);
+}
+
+.correction-dialog.seed-bottom-sheet__content {
+  max-height: min(100dvh, 48rem);
+  touch-action: pan-y;
+}
+
+.correction-dialog .seed-bottom-sheet__title {
+  padding-inline: var(--seed-dimension-spacing-x-global-gutter);
+}
+
+.correction-dialog__body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.correction-dialog__student {
+  padding: var(--seed-dimension-x4);
+  border-radius: var(--seed-radius-r3);
+  background: var(--seed-color-bg-neutral-weak);
+}
+
+.correction-dialog__student > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.correction-dialog__student > :last-child {
+  flex-shrink: 0;
+}
+
+.correction-dialog__actions {
+  width: 100%;
+}
+
+@media (max-width: 47.99rem) {
+  .correction-dialog__actions > * {
+    flex: 1;
+  }
+}
