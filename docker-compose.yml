@@ -1,5 +1,5 @@
 services:
-  # 1. AI 얼굴인식 추론 사이드카 (InsightFace buffalo_s + ONNX Runtime CPU, 내부 네트워크 전용)
+  # 1. AI 얼굴인식 추론 사이드카 (InsightFace buffalo_l + ONNX Runtime CPU, 내부 네트워크 전용)
   ai:
     image: ${AI_DOCKER_IMAGE:?AI_DOCKER_IMAGE is required}
     container_name: nochultwi-ai
@@ -9,8 +9,9 @@ services:
     environment:
       AI_INTERNAL_SECRET: ${AI_INTERNAL_SECRET:-}
       AI_ALLOW_MOCK_FALLBACK: "false"
-      AI_DET_SIZE: ${AI_DET_SIZE:-320}
-      AI_MAX_CONCURRENT_INFERENCES: ${AI_MAX_CONCURRENT_INFERENCES:-2}
+      AI_MODEL_PACK: ${AI_MODEL_PACK:-buffalo_l}
+      AI_DET_SIZE: ${AI_DET_SIZE:-640}
+      AI_MAX_CONCURRENT_INFERENCES: ${AI_MAX_CONCURRENT_INFERENCES:-1}
     healthcheck:
       test:
         [
@@ -22,7 +23,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
-      start_period: 20s
+      start_period: 30s
 
   # 2. Spring Boot 백엔드 서버 (AWS EC2 t3.small + 외부 AWS RDS MySQL 8.4 연동)
   backend:

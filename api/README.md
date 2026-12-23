@@ -64,8 +64,9 @@ bash ./gradlew bootRun
 | `AI_FACE_ENABLED` | 운영 Compose 기본값 `true`는 실제 AI 추론 서비스에 연결하고, 로컬 `bootRun`/`false`는 모의 인식 어댑터를 사용합니다. |
 | `AI_FACE_SERVER_URL` | 백엔드에서 접근할 수 있는 추론 서비스 주소. 운영 Compose 기본값은 `http://ai:8000`, 로컬 개별 실행 시 기본값은 `http://localhost:8000`입니다. |
 | `AI_SIMILARITY_THRESHOLD` | 얼굴 벡터 매칭 임계값. 기본값은 `0.42`입니다. |
-| `AI_DET_SIZE` | InsightFace 검출 입력 해상도 (기본 `320`, 범위 `160~1280`). |
-| `AI_MAX_CONCURRENT_INFERENCES` | AI 사이드카 동시 추론 요청 상한 (기본 `2`). |
+| `AI_MODEL_PACK` | InsightFace 모델 팩 이름 (기본 `buffalo_l`, 중앙 최근접 1인 인식 최적화 적용). |
+| `AI_DET_SIZE` | InsightFace 검출 입력 해상도 (기본 `640`, 범위 `160~1280`). |
+| `AI_MAX_CONCURRENT_INFERENCES` | AI 사이드카 동시 추론 요청 상한 (기본 `1`). |
 | `AI_INTERNAL_SECRET` | 추론 서비스에 내부 인증을 설정한 경우 백엔드·AI 양쪽에 같은 값으로 지정합니다. |
 | `JWT_SECRET` | 관리자 JWT(HS256) 서명 키. 운영 환경에서는 32바이트 이상의 무작위 시크릿이 필수입니다. |
 | `JWT_EXPIRATION_SECONDS` | 관리자 액세스 토큰 만료 시간(초). 기본값은 `7200`입니다. |

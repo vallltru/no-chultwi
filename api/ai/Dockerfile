@@ -1,9 +1,10 @@
-# Lightweight Dockerfile for Face Attendance AI Inference Sidecar (InsightFace >=2.1 buffalo_s + ONNX Runtime CPU)
+# Lightweight Dockerfile for Face Attendance AI Inference Sidecar (InsightFace >=2.1 buffalo_l + ONNX Runtime CPU)
 FROM python:3.12-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     INSIGHTFACE_HOME=/opt/insightface \
+    AI_MODEL_PACK=buffalo_l \
     OMP_NUM_THREADS=1 \
     OPENBLAS_NUM_THREADS=1 \
     MKL_NUM_THREADS=1 \
@@ -28,13 +29,13 @@ RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir --force-reinstall --no-deps "opencv-python-headless>=4.8.0" && \
     rm -f /tmp/requirements.txt
 
-# buffalo_s 가중치 사전 다운로드 후 detection·recognition 외 미사용 모델(약 140MB) 제거 및 오프라인 로딩 검증
-RUN python -c "from insightface.app import FaceAnalysis; FaceAnalysis(name='buffalo_s', root='/opt/insightface', allowed_modules=['detection', 'recognition'], providers=['CPUExecutionProvider'])" && \
-    rm -f /opt/insightface/models/buffalo_s.zip \
-          /opt/insightface/models/buffalo_s/2d106det.onnx \
-          /opt/insightface/models/buffalo_s/1k3d68.onnx \
-          /opt/insightface/models/buffalo_s/genderage.onnx && \
-    python -c "from pathlib import Path; from insightface.app import FaceAnalysis; a = FaceAnalysis(name='buffalo_s', root='/opt/insightface', allowed_modules=['detection', 'recognition'], providers=['CPUExecutionProvider']); a.prepare(ctx_id=-1, det_size=(320, 320)); assert set(a.models.keys()) == {'detection', 'recognition'}, a.models.keys(); print('Verified prebaked buffalo_s models:', sorted(p.name for p in Path('/opt/insightface/models/buffalo_s').iterdir()))"
+# buffalo_l 가중치 사전 다운로드 후 detection·recognition 외 미사용 모델 제거 및 오프라인 로딩 검증
+RUN python -c "from insightface.app import FaceAnalysis; FaceAnalysis(name='buffalo_l', root='/opt/insightface', allowed_modules=['detection', 'recognition'], providers=['CPUExecutionProvider'])" && \
+    rm -f /opt/insightface/models/buffalo_l.zip \
+          /opt/insightface/models/buffalo_l/2d106det.onnx \
+          /opt/insightface/models/buffalo_l/1k3d68.onnx \
+          /opt/insightface/models/buffalo_l/genderage.onnx && \
+    python -c "from pathlib import Path; from insightface.app import FaceAnalysis; a = FaceAnalysis(name='buffalo_l', root='/opt/insightface', allowed_modules=['detection', 'recognition'], providers=['CPUExecutionProvider']); a.prepare(ctx_id=-1, det_size=(640, 640)); assert set(a.models.keys()) == {'detection', 'recognition'}, a.models.keys(); files = sorted(p.name for p in Path('/opt/insightface/models/buffalo_l').iterdir()); assert files == ['det_10g.onnx', 'w600k_r50.onnx'], files; print('Verified prebaked buffalo_l models:', files)"
 
 COPY app.py /app/app.py
 
